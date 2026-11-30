@@ -1,8 +1,15 @@
 # -*- coding: utf-8 -*-
-r"""Patch ErFEL ATOC v0.1.5.4.6 -> v0.1.6 (naprawa: brak danych po 15.11.2026).
+r"""Patch ErFEL ATOC v0.1.5.4.6 / v0.1.6 -> v0.1.6.1 (naprawa: brak danych po 15.11.2026).
+
+v0.1.6.1 (nowe): blad "Eksport SAP nie zawiera oczekiwanego naglowka Material/Total".
+ - naglowki eksportu rozpoznawane takze po polsku/niemiecku (Materiał, Suma,
+   Razem, Gniazdo robocze, Gesamt...), format listy ALV z '|' oraz ';',
+ - daty RRRR.MM.DD i RRRR/MM/DD,
+ - gdy eksport nadal nie pasuje: komunikat bledu pokazuje poczatek schowka,
+   a pelna tresc zapisuje sie w diagnostics\bad_export_<od>_<do>.txt.
 
 Uruchomienie (z katalogu projektu ErFel_ATOC_CLAR_WE):
-    .venv\Scripts\python.exe patch_ErFEL_ATOC_v0.1.6.py
+    .venv\Scripts\python.exe patch_ErFEL_ATOC_v0.1.6.1.py
 
 Co naprawia:
  1. Blad pierwszego dnia (np. 16.11) przerywal cala aktualizacje - zadne
@@ -45,7 +52,7 @@ ROOT = Path(__file__).resolve().parent
 MARKER = "ERFEL_PATCH v0.1.6"
 
 FILES = {
-    "src/erfel/__init__.py": r'''__version__ = "0.1.6"
+    "src/erfel/__init__.py": r'''__version__ = "0.1.6.1"
 ''',
     "src/erfel/parser.py": r'''import csv
 import io
@@ -63,7 +70,20 @@ _DATE_PATTERNS = (
     (r"\d{2}\.\d{2}\.\d{4}", "%d.%m.%Y"),
     (r"\d{8}", "%Y%m%d"),
     (r"\d{4}-\d{2}-\d{2}", "%Y-%m-%d"),
+    (r"\d{4}\.\d{2}\.\d{2}", "%Y.%m.%d"),
+    (r"\d{4}/\d{2}/\d{2}", "%Y/%m/%d"),
 )
+
+# v0.1.6.1: nazwy kolumn w roznych jezykach logowania SAP (EN/PL/DE).
+MATERIAL_NAMES = ("Material", "Materiał", "Materialnummer", "Material Number",
+                  "Numer materiału", "Nr materiału", "Indeks")
+MATERIAL_PREFIXES = ("material", "materiał")
+TOTAL_NAMES = ("Total", "Suma", "Razem", "Ogółem", "Gesamt", "Summe", "Gesamtmenge",
+               "Total quantity", "Ilość całkowita")
+TOTAL_PREFIXES = ("total", "suma", "razem", "gesamt", "ogółem")
+WORK_NAMES = ("Work Ctr", "Work Center", "WorkCtr", "Arbeitsplatz", "Arbeitspl.",
+              "Gniazdo robocze", "Gn.rob.", "Stanowisko robocze")
+WORK_PREFIXES = ("work c", "gniazdo", "arbeitspl", "stanowisko")
 
 # Znaki niewidoczne, ktore SAP/Excel potrafia dolaczyc do komorek eksportu.
 _INVISIBLE = "﻿​‌‍⁠\xa0"
@@ -137,18 +157,55 @@ class ExportData:
         return set(self.rows_per_day)
 
 
+def _split_rows(text):
+    """Dzieli eksport na wiersze: tabulatory, lista ALV z '|' albo ';'."""
+    text = text.replace("\r\n", "\n").replace("\r", "\n")
+    if "\t" in text:
+        return list(csv.reader(io.StringIO(text), delimiter="\t"))
+    if "|" in text:
+        rows = []
+        for line in text.split("\n"):
+            stripped = line.strip()
+            if not stripped or set(stripped) <= set("-|+= "):
+                continue
+            if stripped.startswith("|"):
+                stripped = stripped[1:]
+            if stripped.endswith("|"):
+                stripped = stripped[:-1]
+            rows.append(stripped.split("|"))
+        return rows
+    if ";" in text:
+        return list(csv.reader(io.StringIO(text), delimiter=";"))
+    return list(csv.reader(io.StringIO(text), delimiter="\t"))
+
+
+def _header_columns(clean):
+    material_col = _find_column(clean, MATERIAL_NAMES, MATERIAL_PREFIXES)
+    total_col = _find_column(clean, TOTAL_NAMES, TOTAL_PREFIXES)
+    if material_col is None or total_col is None or material_col == total_col:
+        return None
+    return material_col, total_col
+
+
+def has_export_header(text):
+    """Czy tekst ze schowka wyglada na tabele raportu (kolumny materialu i sumy)."""
+    if not text or not text.strip():
+        return False
+    return any(_header_columns([_clean(c) for c in row]) for row in _split_rows(text))
+
+
 def parse_erfel_export(text, work_center, materials, defect_code):
     if not text or not text.strip():
         raise ValueError("Schowek jest pusty.")
-    rows = list(csv.reader(io.StringIO(text.replace("\r\n", "\n")), delimiter="\t"))
+    rows = _split_rows(text)
     header_idx = None
     index = None
     for i, row in enumerate(rows):
         clean = [_clean(c) for c in row]
-        material_col = _find_column(clean, ("Material", "Materiał"))
-        total_col = _find_column(clean, ("Total",))
-        if material_col is None or total_col is None:
+        columns = _header_columns(clean)
+        if columns is None:
             continue
+        material_col, total_col = columns
         header_idx = i
         # Domyslnie data jest w pierwszej kolumnie (jak dotychczas). Szukamy
         # innej kolumny tylko wtedy, gdy pierwsza nie wyglada na kolumne daty.
@@ -161,7 +218,7 @@ def parse_erfel_export(text, work_center, materials, defect_code):
             "Total": total_col,
             "defect": _find_column(clean, (str(defect_code),)),
             "date": date_col if date_col is not None else 0,
-            "work": _find_column(clean, ("Work Ctr", "Work Center", "WorkCtr", "Arbeitsplatz")),
+            "work": _find_column(clean, WORK_NAMES, WORK_PREFIXES),
         }
         break
     if header_idx is None:
@@ -326,8 +383,12 @@ def plan_days(repo, today, refresh_last_days=7, refresh_no_data_days=31):
     "src/erfel/sap.py": r'''import platform
 import time
 from datetime import date
+from pathlib import Path
+
+from .parser import has_export_header
 
 # ERFEL_PATCH v0.1.6
+# ERFEL_PATCH v0.1.6.1
 
 
 class SapError(RuntimeError):
@@ -626,6 +687,22 @@ class SapErfelClient:
             f"Schowek nie zawiera danych tekstowych po eksporcie. Szczegoly: {last_error}"
         )
 
+    @staticmethod
+    def _preview(text, limit=350):
+        lines = [line.strip() for line in (text or "").splitlines() if line.strip()]
+        preview = " / ".join(lines[:4]).replace("\t", " | ")
+        return preview[:limit] + ("..." if len(preview) > limit else "")
+
+    def _save_bad_export(self, text, date_from, date_to):
+        try:
+            folder = Path(self.config.base_dir) / "diagnostics"
+            folder.mkdir(parents=True, exist_ok=True)
+            path = folder / f"bad_export_{date_from:%Y-%m-%d}_{date_to:%Y-%m-%d}.txt"
+            path.write_text(text or "", encoding="utf-8")
+            return path
+        except Exception:
+            return None
+
     # ---------------------------------------------------------------- fetch
     def fetch_range(self, date_from: date, date_to: date):
         return self._fetch(date_from, date_to)
@@ -710,8 +787,13 @@ class SapErfelClient:
             self._wait(self.timeout_clipboard)
             self._close_popup()
             text = self._clipboard_read(self.timeout_clipboard)
-            if "Material" not in text or "Total" not in text:
-                raise SapError("Eksport SAP nie zawiera oczekiwanego naglowka Material/Total.")
+            if not has_export_header(text):
+                saved = self._save_bad_export(text, date_from, date_to)
+                raise SapError(
+                    "Eksport SAP nie zawiera oczekiwanego naglowka Material/Total. "
+                    f"Poczatek schowka: [{self._preview(text)}]"
+                    + (f" Pelna tresc: {saved}" if saved else "")
+                )
             requested = (date_from, date_to)
             if self._last_export is not None and text == self._last_export and requested != self._last_range:
                 raise SapError(
@@ -1057,7 +1139,7 @@ from tkinter import ttk, messagebox
 from .config import load_config
 from .service import AppService
 
-APP_VERSION = "0.1.6"
+APP_VERSION = "0.1.6.1"
 
 
 def _summary(prefix, result):
@@ -1275,6 +1357,29 @@ def test_invisible_chars_and_numbers():
     rec = parse_erfel_clipboard(text, date(2026, 11, 16), "05BE1146", MATERIALS, "134045")
     assert [r.production for r in rec if r.variant == "GAS"] == [12]
     assert _to_int("5-") == -5 and _to_int("1,234") == 1234 and _to_int("") == 0
+
+
+def test_polish_headers():
+    from src.erfel.parser import has_export_header
+    text = ("Data\tGniazdo robocze\tZmiana\tMateriał\tSuma\t134045\n"
+            "16.11.2026\t05BE1146\t1\tPH419005\t120\t2\n")
+    assert has_export_header(text)
+    rec = parse_erfel_clipboard(text, date(2026, 11, 16), "05BE1146", MATERIALS, "134045")
+    assert [(r.production, r.defects) for r in rec if r.variant == "GAS"] == [(120, 2)]
+
+
+def test_alv_pipe_list_format():
+    text = ("--------------------------------------------\n"
+            "| Date       | Work Ctr | Material | Total | 134045 |\n"
+            "--------------------------------------------\n"
+            "| 16.11.2026 | 05BE1146 | PH418005 |    90 |      1 |\n")
+    rec = parse_erfel_clipboard(text, date(2026, 11, 16), "05BE1146", MATERIALS, "134045")
+    assert [(r.production, r.defects) for r in rec if r.variant == "PHEV"] == [(90, 1)]
+
+
+def test_garbage_has_no_header():
+    from src.erfel.parser import has_export_header
+    assert not has_export_header("C:\\Users\\x\\export.XLSX")
 ''',
     "tests/test_sap_connection_source.py": r'''from pathlib import Path
 
@@ -1486,6 +1591,11 @@ def test_no_data_message():
     s = Session(status="Brak danych dla podanych kryteriów", status_type="S")
     with pytest.raises(SapNoDataError):
         client(s).fetch_day(date(2026, 11, 22))
+
+
+def test_preview_shows_clipboard_start():
+    p = SapErfelClient._preview("Datum\tMat\n\n1\t2\n")
+    assert p == "Datum | Mat / 1 | 2"
 ''',
 }
 
@@ -1540,8 +1650,8 @@ def main():
 
     sap_now = (ROOT / "src/erfel/sap.py").read_text(encoding="utf-8")
     ui_now = (ROOT / "src/erfel/ui.py").read_text(encoding="utf-8")
-    if MARKER in sap_now and 'APP_VERSION = "0.1.6"' in ui_now:
-        print("OK: patch v0.1.6 jest juz zastosowany. Nie wykonano zmian.")
+    if MARKER in sap_now and 'APP_VERSION = "0.1.6.1"' in ui_now:
+        print("OK: patch v0.1.6.1 jest juz zastosowany. Nie wykonano zmian.")
         raise SystemExit(0)
 
     # Kontrola zgodnosci plikow, ktorych patch nie zmienia.
@@ -1571,7 +1681,7 @@ def main():
                 staged.write_text(content, encoding="utf-8")
                 py_compile.compile(str(staged), doraise=True)
 
-    backup = ROOT / ("backup_patch_v0.1.6_" + datetime.now().strftime("%Y%m%d_%H%M%S"))
+    backup = ROOT / ("backup_patch_v0.1.6.1_" + datetime.now().strftime("%Y%m%d_%H%M%S"))
     created = []
     for rel in FILES:
         source = ROOT / rel
@@ -1618,7 +1728,7 @@ def main():
         else:
             rollback("import service/ui nie powiodl sie:\n" + result.stderr)
 
-    print("OK: zastosowano patch ErFEL_ATOC v0.1.6.")
+    print("OK: zastosowano patch ErFEL_ATOC v0.1.6.1.")
     print(f"Kopia zapasowa: {backup}")
     print("")
     print("CO DALEJ:")

@@ -20,3 +20,9 @@
 - **2. Aktualizuj cały raport** – dni zapisane jako 0 z ostatnich 31 dni zostaną pobrane ponownie (luka od 16.11 uzupełni się sama).
 - Opcjonalnie w `config.json` → `"update": {"refresh_no_data_days": 31}` (domyślnie 31).
 - Jeśli dalej brakuje danych: log `logs\erfel_RRRRMMDD.log` pokaże teraz m.in. ostrzeżenie, gdy w eksporcie są inne numery materiałów niż PH419005/PH418005 (np. zmiana numeru materiału lub Work Center od 16.11).
+
+## v0.1.6.1 – błąd „Eksport SAP nie zawiera oczekiwanego naglowka Material/Total”
+Zastępuje v0.1.6 (można instalować na v0.1.5.4.6 lub v0.1.6):
+`.venv\Scripts\python.exe patch_ErFEL_ATOC_v0.1.6.1.py`
+- nagłówki po polsku/niemiecku (Materiał, Suma, Razem, Gniazdo robocze, Gesamt…), lista ALV z `|`, separator `;`;
+- jeśli eksport nadal nie pasuje, komunikat błędu pokazuje początek schowka, a cały tekst trafia do `diagnostics\bad_export_<od>_<do>.txt`.

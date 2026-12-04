@@ -1,0 +1,4 @@
+manufacturer;catalog_number;name;tool_type;diameter;flutes;cutting_length;reach;center_cutting;coating;internal_coolant;point_angle;max_depth_ratio;iso_group;operation;vc_min;vc_max;fz;ap_max;ae_max
+MojProducent;ABC-0800;Frez VHM 3-ostrzowy;end_mill;8;3;16;24;tak;AlTiN;nie;;;P;slot;80;110;0,035;1;1
+MojProducent;ABC-0800;Frez VHM 3-ostrzowy;end_mill;8;3;16;24;tak;AlTiN;nie;;;P;contour;110;160;0,045;2;0,3
+MojProducent;DRL-0680;Wiertło VHM 5xD;drill;6,8;2;44;;;TiAlN;tak;140;5;P;drill;80;110;0,14;5;1

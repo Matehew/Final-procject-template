@@ -1,0 +1,18 @@
+{% extends "machining/base.html" %}
+{% block content %}
+<section class="card">
+  <h1>Biblioteka narzędzi</h1>
+  <p class="muted">Dodawanie: <a href="{% url 'admin:machining_tool_add' %}">ręcznie</a> lub import CSV z katalogu: <code>python manage.py import_tools plik.csv</code></p>
+  <table>
+    <thead><tr><th>Producent</th><th>Nr kat.</th><th>Nazwa</th><th>Typ</th><th>Ø</th><th>z</th><th>Dł. robocza</th><th>Dane skrawania</th></tr></thead>
+    <tbody>
+    {% for t in tools %}
+      <tr><td>{{ t.manufacturer }}</td><td>{{ t.catalog_number }}</td><td>{{ t.name }}</td><td>{{ t.get_tool_type_display }}</td>
+          <td>{{ t.diameter|floatformat:"-2" }}</td><td>{{ t.flutes }}</td><td>{{ t.cutting_length|floatformat:"-1" }}</td>
+          <td>{% for d in t.cutting_data.all %}<span class="tag">{{ d.iso_group }}·{{ d.operation }}</span>{% endfor %}</td></tr>
+    {% empty %}<tr><td colspan="8">Brak narzędzi – uruchom <code>python manage.py load_demo_data</code>.</td></tr>
+    {% endfor %}
+    </tbody>
+  </table>
+</section>
+{% endblock %}

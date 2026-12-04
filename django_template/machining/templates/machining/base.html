@@ -1,0 +1,23 @@
+<!DOCTYPE html>
+<html lang="pl">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>{% block title %}Dobór parametrów skrawania{% endblock %}</title>
+  {% load static %}
+  <link rel="stylesheet" href="{% static 'machining/style.css' %}">
+</head>
+<body>
+  <header>
+    <strong>CNC · dobór narzędzi i parametrów</strong>
+    <nav>
+      <a href="{% url 'machining:index' %}">Kalkulator</a>
+      <a href="{% url 'machining:tools' %}">Narzędzia</a>
+      <a href="{% url 'machining:materials' %}">Materiały</a>
+      <a href="{% url 'admin:index' %}">Edycja bazy</a>
+    </nav>
+  </header>
+  <main>{% block content %}{% endblock %}</main>
+  <footer>Wyniki są punktem wyjścia – zawsze weryfikuj z katalogiem producenta narzędzia i stanem maszyny.</footer>
+</body>
+</html>

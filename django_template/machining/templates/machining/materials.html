@@ -1,0 +1,16 @@
+{% extends "machining/base.html" %}
+{% block content %}
+<section class="card">
+  <h1>Materiały</h1>
+  <p class="muted">Brakuje materiału? <a href="{% url 'admin:machining_material_add' %}">Dodaj go</a> – wystarczy grupa ISO, kc1.1 i mc (z karty materiałowej lub katalogu producenta narzędzi).</p>
+  <table>
+    <thead><tr><th>Nazwa</th><th>Oznaczenie</th><th>Grupa ISO</th><th>HB</th><th>kc1.1</th><th>mc</th><th>vc ×</th><th>Uwagi</th></tr></thead>
+    <tbody>
+    {% for m in materials %}
+      <tr><td>{{ m.name }}</td><td>{{ m.designation }}</td><td>{{ m.iso_group }}</td><td>{{ m.hardness_hb|default:"–" }}</td>
+          <td>{{ m.kc11|floatformat:0 }}</td><td>{{ m.mc }}</td><td>{{ m.vc_factor }}</td><td>{{ m.notes }}</td></tr>
+    {% endfor %}
+    </tbody>
+  </table>
+</section>
+{% endblock %}

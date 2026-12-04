@@ -1,0 +1,83 @@
+{% extends "machining/base.html" %}
+{% block content %}
+<section class="card">
+  <h1>Co chcesz obrobić?</h1>
+  <form method="get" id="job-form">
+    <div class="grid">
+      {% for field in form %}
+        <div class="field" data-field="{{ field.name }}">
+          <label for="{{ field.id_for_label }}">{{ field.label }}</label>
+          {{ field }}
+          {% if field.help_text %}<small>{{ field.help_text }}</small>{% endif %}
+          {% for e in field.errors %}<div class="error">{{ e }}</div>{% endfor %}
+        </div>
+      {% endfor %}
+    </div>
+    {% for e in form.non_field_errors %}<div class="error">{{ e }}</div>{% endfor %}
+    <p class="hint" id="op-hint"></p>
+    <button type="submit">Dobierz narzędzie</button>
+  </form>
+</section>
+
+{% if results is not None %}
+<section class="card">
+  <h2>Rekomendacje – {{ job.material }}</h2>
+  {% if not results %}
+    <p class="error">Brak pasującego narzędzia w bazie. Dodaj narzędzie i dane skrawania dla grupy {{ job.material.get_iso_group_display }} w <a href="{% url 'admin:index' %}">edycji bazy</a>.</p>
+  {% endif %}
+  {% for r in results %}
+    <article class="rec {% if forloop.first %}best{% endif %}">
+      <h3>{% if forloop.first %}★ Najlepszy wybór: {% else %}{{ forloop.counter }}. {% endif %}{{ r.tool.manufacturer }} {{ r.tool.catalog_number }}</h3>
+      <p class="muted">{{ r.tool.name }} · Ø{{ r.tool.diameter|floatformat:"-2" }} mm · z={{ r.tool.flutes }} · część robocza {{ r.tool.cutting_length|floatformat:"-1" }} mm{% if r.tool.coating %} · {{ r.tool.coating }}{% endif %}</p>
+      <div class="params">
+        <div><span>Obroty S</span><b>{{ r.n }}</b><em>obr/min</em></div>
+        <div><span>Posuw F</span><b>{{ r.vf }}</b><em>mm/min</em></div>
+        <div><span>vc</span><b>{{ r.vc|floatformat:0 }}</b><em>m/min</em></div>
+        <div><span>{{ r.feed_label }}</span><b>{{ r.fz }}</b><em>&nbsp;</em></div>
+        <div><span>ap × przejść</span><b>{{ r.ap }} × {{ r.passes }}</b><em>mm</em></div>
+        <div><span>ae</span><b>{{ r.ae }}</b><em>mm</em></div>
+        <div><span>Moc</span><b>{{ r.power_kw }}</b><em>kW</em></div>
+        <div><span>Moment</span><b>{{ r.torque_nm }}</b><em>Nm</em></div>
+        <div><span>Czas skrawania</span><b>{{ r.time_label }}</b><em>bez dojazdów</em></div>
+      </div>
+      <p><b>Strategia:</b> {{ r.strategy }}</p>
+      {% for w in r.warnings %}<p class="warn">⚠ {{ w }}</p>{% endfor %}
+      <details><summary>Szczegóły obliczeń</summary>
+        <p class="muted">Dane katalogowe: vc {{ r.data.vc_min|floatformat:0 }}–{{ r.data.vc_max|floatformat:0 }} m/min, fz {{ r.data.fz }} mm, ap ≤ {{ r.data.ap_max }}×D, ae ≤ {{ r.data.ae_max }}×D (grupa {{ r.data.iso_group }}).
+        Średnia grubość wióra hm = {{ r.hm }} mm, kc = {{ r.kc }} N/mm², wydajność Q = {{ r.mrr_cm3 }} cm³/min.</p>
+      </details>
+    </article>
+  {% endfor %}
+  {% if rejected %}
+    <details><summary>Odrzucone narzędzia ({{ rejected|length }})</summary>
+      <ul>{% for r in rejected %}<li>{{ r }}</li>{% endfor %}</ul>
+    </details>
+  {% endif %}
+</section>
+{% endif %}
+
+<script>
+  const FIELDS = {
+    slot:    {fields: ["width", "length", "depth", "hole_count"],
+              hint: "Fasolka: szerokość = średnica zaokrągleń, długość = wymiar całkowity (od łuku do łuku), głębokość wybrania."},
+    contour: {fields: ["depth", "radial_stock", "contour_length"],
+              hint: "Gabaryt: głębokość = wysokość ścianki, naddatek = ile materiału zdjąć z boku, długość konturu = obwód."},
+    face:    {fields: ["width", "length", "depth"],
+              hint: "Planowanie: wymiary powierzchni i naddatek do zdjęcia (w polu głębokość)."},
+    drill:   {fields: ["hole_diameter", "depth", "hole_count"],
+              hint: "Wiercenie: średnica i głębokość otworu (część walcowa)."},
+  };
+  const ALWAYS = ["operation", "material", "machine"];
+  const op = document.getElementById("id_operation");
+  function update() {
+    const cfg = FIELDS[op.value];
+    document.querySelectorAll(".field").forEach(el => {
+      const name = el.dataset.field;
+      el.hidden = !(ALWAYS.includes(name) || cfg.fields.includes(name));
+    });
+    document.getElementById("op-hint").textContent = cfg.hint;
+  }
+  op.addEventListener("change", update);
+  update();
+</script>
+{% endblock %}

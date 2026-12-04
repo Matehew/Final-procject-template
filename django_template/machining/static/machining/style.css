@@ -1,0 +1,28 @@
+:root { --accent: #1f6feb; --bg: #f4f6f8; --warn: #9a6700; --err: #cf222e; }
+* { box-sizing: border-box; }
+body { margin: 0; font-family: system-ui, sans-serif; background: var(--bg); color: #1f2328; }
+header { display: flex; justify-content: space-between; align-items: center; padding: .8rem 1.5rem; background: #24292f; color: #fff; flex-wrap: wrap; gap: .5rem; }
+header nav a { color: #fff; margin-left: 1rem; text-decoration: none; }
+main { max-width: 1100px; margin: 1.5rem auto; padding: 0 1rem; }
+footer { text-align: center; color: #57606a; font-size: .85rem; padding: 1rem; }
+.card { background: #fff; border-radius: 8px; padding: 1.2rem 1.5rem; margin-bottom: 1.5rem; box-shadow: 0 1px 3px rgba(0,0,0,.08); }
+.grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); gap: 1rem; }
+.field label { display: block; font-weight: 600; margin-bottom: .25rem; }
+.field input, .field select { width: 100%; padding: .45rem; border: 1px solid #d0d7de; border-radius: 6px; font-size: 1rem; }
+.field small { color: #57606a; }
+button { margin-top: 1rem; background: var(--accent); color: #fff; border: 0; padding: .6rem 1.4rem; border-radius: 6px; font-size: 1rem; cursor: pointer; }
+.hint { color: #57606a; font-style: italic; }
+.error { color: var(--err); }
+.warn { color: var(--warn); margin: .2rem 0; }
+.muted { color: #57606a; }
+.rec { border: 1px solid #d0d7de; border-radius: 8px; padding: .8rem 1rem; margin: 1rem 0; }
+.rec.best { border: 2px solid var(--accent); }
+.rec h3 { margin: 0 0 .2rem; }
+.params { display: grid; grid-template-columns: repeat(auto-fill, minmax(110px, 1fr)); gap: .5rem; margin: .6rem 0; }
+.params div { background: var(--bg); border-radius: 6px; padding: .4rem .6rem; display: flex; flex-direction: column; }
+.params span { font-size: .75rem; color: #57606a; }
+.params b { font-size: 1.25rem; }
+.params em { font-size: .75rem; font-style: normal; color: #57606a; }
+table { width: 100%; border-collapse: collapse; font-size: .9rem; }
+th, td { text-align: left; padding: .35rem .5rem; border-bottom: 1px solid #eaeef2; }
+.tag { display: inline-block; background: #ddf4ff; border-radius: 4px; padding: 0 .3rem; margin: 1px; font-size: .75rem; }
